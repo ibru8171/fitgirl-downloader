@@ -382,6 +382,7 @@ class App:
         ttk.Button(btns, text="Paste", command=self.paste_clip).pack(fill="x")
         self.b_add = ttk.Button(btns, text="Add to queue", style="Accent.TButton", command=self.add_links)
         self.b_add.pack(fill="x", pady=(6, 0))
+        ttk.Button(btns, text="+  New game…", command=self.new_game_dialog).pack(fill="x", pady=(6, 0))
 
         # --- options card
         o = self._card(r, row=2, column=0)
@@ -646,11 +647,79 @@ class App:
         if os.path.isdir(path):
             os.startfile(path)
 
-    def add_links(self):
-        text = self.inp.get("1.0", "end").strip()
+    def new_game_dialog(self):
+        """'New game' window: the game's link plus its own save folder."""
+        d = tk.Toplevel(self.root)
+        d.title("New game")
+        d.configure(bg=self.PANEL)
+        d.transient(self.root)
+        d.resizable(True, False)
+        f = ttk.Frame(d, style="Card.TFrame", padding=self.px(16))
+        f.pack(fill="both", expand=True)
+        f.columnconfigure(1, weight=1)
+
+        ttk.Label(f, text="New game", style="Card.TLabel", font=("Segoe UI Semibold", 13)).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+        ttk.Label(f, text="Game link", style="Card.TLabel").grid(row=1, column=0, sticky="nw", pady=(4, 0))
+        txt = tk.Text(f, height=3, width=72, bg="#1b1d22", fg=self.FG, insertbackground=self.FG, relief="flat",
+                      font=("Consolas", 10), wrap="char", highlightthickness=1,
+                      highlightbackground="#33363e", highlightcolor=self.ACCENT)
+        txt.grid(row=1, column=1, columnspan=2, sticky="ew", padx=(8, 0))
+        try:
+            clip = self.root.clipboard_get().strip()
+            if is_paste_source(clip) or is_ff_source(clip):
+                txt.insert("1.0", clip)          # link already copied? pre-fill it
+        except tk.TclError:
+            pass
+        ttk.Label(f, text="paste.fitgirl-repacks.site/?…#…  or  fuckingfast.co links",
+                  style="Muted.TLabel").grid(row=2, column=1, columnspan=2, sticky="w", padx=(8, 0))
+
+        ttk.Label(f, text="Save to", style="Card.TLabel").grid(row=3, column=0, sticky="w", pady=(14, 0))
+        v_folder = tk.StringVar(value=self.v_dest.get())
+        ttk.Entry(f, textvariable=v_folder).grid(row=3, column=1, sticky="ew", padx=8, pady=(14, 0))
+
+        def browse():
+            p = filedialog.askdirectory(parent=d, initialdir=v_folder.get() or os.path.expanduser("~"))
+            if p:
+                v_folder.set(os.path.normpath(p))
+        ttk.Button(f, text="Browse…", command=browse).grid(row=3, column=2, pady=(14, 0))
+        ttk.Label(f, text="The game gets its own sub-folder here:  <Save to>\\<Game Title>",
+                  style="Muted.TLabel").grid(row=4, column=1, columnspan=2, sticky="w", padx=8)
+
+        v_start = tk.BooleanVar(value=True)
+        ttk.Checkbutton(f, text="Start downloading right away", variable=v_start).grid(
+            row=5, column=1, columnspan=2, sticky="w", padx=8, pady=(12, 0))
+
+        bf = ttk.Frame(f, style="Card.TFrame")
+        bf.grid(row=6, column=0, columnspan=3, sticky="e", pady=(16, 0))
+
+        def ok(_e=None):
+            text = txt.get("1.0", "end").strip()
+            folder = v_folder.get().strip()
+            if not text:
+                messagebox.showwarning(APP, "Paste the game's link first.", parent=d)
+                return
+            if not folder:
+                messagebox.showwarning(APP, "Choose where to save the game.", parent=d)
+                return
+            d.destroy()
+            self.add_links(text=text, dest=folder, start=v_start.get(), from_box=False)
+        ttk.Button(bf, text="Cancel", command=d.destroy).pack(side="right")
+        ttk.Button(bf, text="Add game", style="Accent.TButton", command=ok).pack(side="right", padx=(0, 8))
+        d.bind("<Escape>", lambda e: d.destroy())
+        d.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - d.winfo_width()) // 2
+        y = self.root.winfo_rooty() + self.px(120)
+        d.geometry(f"+{max(0, x)}+{max(0, y)}")
+        d.grab_set()
+        txt.focus_set()
+
+    def add_links(self, text=None, dest=None, start=False, from_box=True):
+        if text is None:
+            text = self.inp.get("1.0", "end").strip()
         if not text:
             return
-        dest = self.v_dest.get().strip()
+        dest = (dest or self.v_dest.get()).strip()
         if not dest:
             messagebox.showwarning(APP, "Choose a 'Save to' folder first.")
             return
@@ -665,13 +734,14 @@ class App:
                 self.log(f"Could not read the link: {e}")
                 self.ui(self._added, None, None)
                 return
-            self.ui(self._added, links, dest, title)
+            self.ui(self._added, links, dest, title, start, from_box)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _added(self, links, dest, title=None):
+    def _added(self, links, dest, title=None, start=False, from_box=True):
         self.b_add.configure(state="normal", text="Add to queue")
         if links is None:
+            messagebox.showerror(APP, "Could not read that link. See the log at the bottom for details.")
             return
         if not links:
             self.log("No supported links found (paste.fitgirl-repacks.site or fuckingfast.co).")
@@ -696,9 +766,17 @@ class App:
                 g.items.append(it)
                 it.iid = self.tree.insert(g.iid, "end", values=("", "   " + it.name, "", "", "", ""))
             self.refresh_rows()
-        self.inp.delete("1.0", "end")
+        if from_box:
+            self.inp.delete("1.0", "end")
         self.save_queue()
         self.log(f"Added '{title}': {len(new)} file(s) → {folder}")
+        self.tree.selection_set(g.iid)
+        self.tree.see(g.iid)
+        if start:
+            if self.running:
+                self.log(f"'{title}' will download as part of the running queue.")
+            else:
+                self.start()
 
     # ------------------------------------------------------------------ engine
     def set_running(self, on):
@@ -752,23 +830,35 @@ class App:
         except (tk.TclError, ValueError):
             par = 3
         try:
-            todo = [it for g in self.games for it in g.items
-                    if it.selected and it.status not in DONE_STATES]
-            if todo:
-                self.log(f"Downloading {len(todo)} file(s), {par} at a time…")
-                with ThreadPoolExecutor(max_workers=par) as ex:
-                    list(ex.map(self.download, todo))
-            if self.stop_ev.is_set():
-                self.log("Stopped.")
-                return
-            failed = [it for it in todo if it.status.startswith("Error")]
-            if failed:
-                self.log(f"{len(failed)} file(s) failed to download; their games will not be extracted. "
-                         "Click Start to retry.")
-            else:
-                self.log("All downloads finished.")
-            if self.v_extract.get():
-                self.extract_games()
+            attempted = set()
+
+            def pending():
+                # games added while the queue runs are picked up here too
+                return [it for g in list(self.games) for it in list(g.items)
+                        if it.selected and it.status not in DONE_STATES and id(it) not in attempted]
+
+            while True:
+                todo = pending()
+                while todo and not self.stop_ev.is_set():
+                    attempted.update(id(it) for it in todo)
+                    self.log(f"Downloading {len(todo)} file(s), {par} at a time…")
+                    with ThreadPoolExecutor(max_workers=par) as ex:
+                        list(ex.map(self.download, todo))
+                    todo = pending()
+                if self.stop_ev.is_set():
+                    self.log("Stopped.")
+                    return
+                failed = [it for g in self.games for it in g.items
+                          if it.selected and it.status.startswith("Error")]
+                if failed:
+                    self.log(f"{len(failed)} file(s) failed to download; their games will not be extracted. "
+                             "Click Start to retry.")
+                else:
+                    self.log("All downloads finished.")
+                if self.v_extract.get():
+                    self.extract_games()
+                if self.stop_ev.is_set() or not pending():
+                    break
         except Exception as e:  # noqa: BLE001
             self.log(f"Unexpected error: {e}")
         finally:

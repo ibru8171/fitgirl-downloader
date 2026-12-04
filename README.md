@@ -109,6 +109,10 @@ You can also start the app directly by double-clicking `tools\fitgirl_app.pyw`.
 5. Check **Save to**. Each game gets its own folder inside it: `Save to\<Game Title>`.
 6. Click **▶ Start**.
 
+**Another game, in its own folder:** click **+ New game…**, paste the game's link, choose its **Save to**
+folder (any drive) and click **Add game**. With *Start downloading right away* ticked it starts at once;
+if the queue is already running, the new game is simply added to it.
+
 What happens next:
 
 1. **Download** – files download in parallel (*Parallel downloads*, default 3), with progress, speed and time left.
