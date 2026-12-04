@@ -1,9 +1,32 @@
-<h1 align="center" style="margin-bottom: 1px;">Fistgirl</h1>
+<h1 align="center" style="margin-bottom: 1px;">FitGirl Downloader</h1>
 <p align="center">
   <img src="/add-on/icon.svg" alt="icon">
 </p>
 
-Fistgirl downloads FitGirl Repacks from `paste.fitgirl-repacks.site` links (FuckingFast file host),
+<p align="center"><b>Paste a FitGirl link &rarr; it downloads, extracts and deletes the archives.</b></p>
+
+## Install in one command
+
+Open **PowerShell** (press <kbd>Win</kbd>, type `powershell`, press <kbd>Enter</kbd>), paste this line and press <kbd>Enter</kbd>:
+
+```powershell
+irm https://raw.githubusercontent.com/ibru8171/fitgirl-downloader/main/install.ps1 | iex
+```
+
+That's it. It installs Python and 7-Zip if needed, installs **FitGirl Downloader**, adds it to your
+**Desktop** and **Start Menu**, and opens it. Next time just open **FitGirl Downloader** from the Start Menu.
+
+- **Update:** run the same command again.
+- **Uninstall:**
+  ```powershell
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ibru8171/fitgirl-downloader/main/install.ps1))) -Uninstall
+  ```
+
+Then follow [Download a game](#download-a-game).
+
+---
+
+FitGirl Downloader downloads FitGirl Repacks from `paste.fitgirl-repacks.site` links (FuckingFast file host),
 then **extracts each game and deletes the archives** for you.
 
 It comes in two forms. Pick one:
@@ -13,7 +36,7 @@ It comes in two forms. Pick one:
 | **A. FitGirl Downloader app** (recommended) | One window: paste link → download → extract → delete. No FDM needed. | Doing everything in one place |
 | **B. FDM add-on + extract tools** | The original Free Download Manager add-on, plus tools that extract and delete after FDM finishes | People who already use FDM |
 
-Based on [sagarchaulagai/fistgirl](https://github.com/sagarchaulagai/fistgirl) (the FDM add-on). This fork adds the app and the extract / delete tools.
+Based on [sagarchaulagai/fistgirl](https://github.com/sagarchaulagai/fistgirl) (the "Fistgirl" FDM add-on). This project adds the app and the extract / delete tools.
 
 Both use the same download process (the add-on's own `parser.js` / `msparser.js` logic and `add-on/get_ff_link.py`).
 
@@ -29,11 +52,14 @@ Both use the same download process (the add-on's own `parser.js` / `msparser.js`
 
 ---
 
-## Get the files
+## Get the files (manual install)
+
+Skip this if you used the one-command install above.
+
 
 **With Git:**
 ```
-git clone https://github.com/ibru8171/fistgirl.git
+git clone https://github.com/ibru8171/fitgirl-downloader.git
 ```
 **Without Git:** on the GitHub page click **Code → Download ZIP**, then right-click the ZIP → **Extract All**.
 
@@ -45,7 +71,7 @@ Keep the folder somewhere permanent (for example `D:\Apps\fistgirl`); the shortc
 
 <img src="screenshots/app.png" alt="FitGirl Downloader app">
 
-### One-time setup
+### One-time setup (manual install only)
 
 1. Open the `tools` folder.
 2. Double-click **`setup.bat`**. It will:
@@ -71,7 +97,7 @@ You can also start the app directly by double-clicking `tools\fitgirl_app.pyw`.
 
 ### Download a game
 
-1. Open **FitGirl Downloader** from your Desktop.
+1. Open **FitGirl Downloader** from your Desktop or Start Menu.
 2. On the game's FitGirl page, right-click the **Filehoster: FuckingFast** link → **Copy link**
    (it looks like `https://paste.fitgirl-repacks.site/?…#…`).
 3. In the app click **Paste** (or paste into the box), then **Add to queue**.
@@ -131,7 +157,7 @@ You see a summary first and nothing happens until you confirm:
 1. Download the add-on (`fistgirl.fda`)
 
 <p align="center">
-  <a href="https://github.com/ibru8171/fistgirl/raw/refs/heads/main/fistgirl.fda">
+  <a href="https://github.com/ibru8171/fitgirl-downloader/raw/refs/heads/main/fistgirl.fda">
     <img src="https://img.shields.io/badge/Download-Latest%20Release-FF6B35?style=for-the-badge&logo=github" alt="Download Release">
   </a>
 </p>
@@ -204,7 +230,8 @@ Options:
 ## Files
 
 ```
-add-on/                      the FDM add-on (packaged as fistgirl.fda)
+install.ps1                  one-command installer / updater / uninstaller
+add-on/                      the Fistgirl FDM add-on (packaged as fistgirl.fda)
   parser.js                  paste link -> list of fuckingfast.co links
   msparser.js                fuckingfast.co link -> direct download
   get_ff_link.py             gets the direct download URL from fuckingfast.co
