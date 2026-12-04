@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+*.fgpart
+fitgirl_autoextract.log
+.fitgirl_autoextract.json

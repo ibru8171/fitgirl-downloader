@@ -3,110 +3,270 @@
   <img src="/add-on/icon.svg" alt="icon">
 </p>
 
-Fistgirl is Free Download Manager (FDM) add-on that enables seamless downloading from FitGirl Repacks paste links. This add-on automatically extracts and processes download links from `paste.fitgirl-repacks.site` URLs, making it easy to download game repacks directly through FDM.
+Fistgirl downloads FitGirl Repacks from `paste.fitgirl-repacks.site` links (FuckingFast file host),
+then **extracts each game and deletes the archives** for you.
 
-## Support
+It comes in two forms. Pick one:
 
-If this project helps you, you can support development here:
+| | What it is | Best for |
+|---|---|---|
+| **A. FitGirl Downloader app** (recommended) | One window: paste link → download → extract → delete. No FDM needed. | Doing everything in one place |
+| **B. FDM add-on + extract tools** | The original Free Download Manager add-on, plus tools that extract and delete after FDM finishes | People who already use FDM |
 
-https://ko-fi.com/sagarchaulagain
+Based on [sagarchaulagai/fistgirl](https://github.com/sagarchaulagai/fistgirl) (the FDM add-on). This fork adds the app and the extract / delete tools.
 
-## Installation
+Both use the same download process (the add-on's own `parser.js` / `msparser.js` logic and `add-on/get_ff_link.py`).
+
+---
+
+## Requirements
+
+- **Windows 10 / 11**
+- **Python 3.10 or newer** – https://www.python.org/downloads/
+  (during install, tick **"Add python.exe to PATH"**)
+- **7-Zip** – https://www.7-zip.org/ (the setup script installs it for you if it's missing)
+- For option B only: **Free Download Manager 6** – https://www.freedownloadmanager.org/
+
+---
+
+## Get the files
+
+**With Git:**
+```
+git clone https://github.com/ibru8171/fistgirl.git
+```
+**Without Git:** on the GitHub page click **Code → Download ZIP**, then right-click the ZIP → **Extract All**.
+
+Keep the folder somewhere permanent (for example `D:\Apps\fistgirl`); the shortcuts point into it.
+
+---
+
+## Option A – FitGirl Downloader app
+
+<img src="screenshots/app.png" alt="FitGirl Downloader app">
+
+### One-time setup
+
+1. Open the `tools` folder.
+2. Double-click **`setup.bat`**. It will:
+   1. check that Python is installed
+   2. install the Python package it needs (`requests`)
+   3. install 7-Zip if it's missing
+   4. put a **FitGirl Downloader** shortcut on your Desktop
+   5. add **Send to → Extract and delete (FitGirl)** to the Explorer right-click menu
+3. When it says *Setup complete*, press any key.
+
+<details>
+<summary>Manual setup (if you prefer not to run setup.bat)</summary>
+
+```
+cd tools
+python -m pip install --user -r requirements.txt
+winget install --id 7zip.7zip -e
+python fitgirl_autoextract.py --install-desktop
+python fitgirl_autoextract.py --install-sendto
+```
+You can also start the app directly by double-clicking `tools\fitgirl_app.pyw`.
+</details>
+
+### Download a game
+
+1. Open **FitGirl Downloader** from your Desktop.
+2. On the game's FitGirl page, right-click the **Filehoster: FuckingFast** link → **Copy link**
+   (it looks like `https://paste.fitgirl-repacks.site/?…#…`).
+3. In the app click **Paste** (or paste into the box), then **Add to queue**.
+   The app reads the paste and lists every file of the game.
+4. Choose what to download:
+   - click the **☑** in a row to tick / untick that file
+   - **Skip optional files** unticks every `fg-optional-…` / `fg-selective-…` file
+   - **Select all / Select none**
+5. Check **Save to**. Each game gets its own folder inside it: `Save to\<Game Title>`.
+6. Click **▶ Start**.
+
+What happens next:
+
+1. **Download** – files download in parallel (*Parallel downloads*, default 3), with progress, speed and time left.
+2. **Extract** – when **all** ticked files are downloaded, each game is extracted with 7-Zip into its folder, one game at a time.
+3. **Delete** – after a game extracts **without errors**, its `.rar` parts are **permanently deleted** (not sent to the Recycle Bin).
+   If 7-Zip reports any error, the archives are kept so you can retry.
+4. Run `setup.exe` in the game folder to install the game.
+
+### Controls and options
+
+| Control | What it does |
+|---|---|
+| **❚❚ Pause / ▶ Resume** | Pause all downloads |
+| **■ Stop** | Stop everything. Partial downloads (`*.fgpart`) are kept and continue next time |
+| **Remove** / `Delete` key | Remove the selected game or file from the queue (files on disk are not touched) |
+| **Open folder** | Open the selected game's folder |
+| **Extract local files…** | Extract archives you already have on disk (see below) |
+| *Extract when downloads finish* | Untick to only download |
+| *Permanently delete archives after a successful extract* | Untick to keep the `.rar` files |
+
+- The queue is saved: close the app (or restart the PC) and click **Start** again to resume.
+- The PC is kept awake while a queue is running.
+- If a file fails, it is retried automatically (up to 8 times). Click **Start** again to retry failed files.
+
+### Extract files you already downloaded
+
+Use any of these. Selecting **any one part** of a game (e.g. `part07.rar`) picks up the whole set.
+
+- **In the app:** click **Extract local files…** and pick the archives.
+- **Right-click in Explorer:** select the files → right-click → **Show more options** → **Send to → Extract and delete (FitGirl)**.
+- **Drag & drop:** drag the files onto `tools\extract_selected.bat` (or double-click it to get a file picker).
+
+You see a summary first and nothing happens until you confirm:
+
+- `OK` – will be extracted, then the archives deleted
+- `ALREADY EXTRACTED` – every file is already there at the right size; only the leftover archives are deleted
+- `SKIP … missing part(s)` – a part is missing. A multi-part RAR is **one archive split into pieces**:
+  every part from part 1 up is needed, so download the missing parts first
+
+---
+
+## Option B – FDM add-on + extract tools
+
+### 1. Install the add-on in FDM
+
 1. Download the add-on (`fistgirl.fda`)
 
 <p align="center">
-  <a href="https://github.com/sagarchaulagai/fistgirl/raw/refs/heads/main/fistgirl.fda">
+  <a href="https://github.com/ibru8171/fistgirl/raw/refs/heads/main/fistgirl.fda">
     <img src="https://img.shields.io/badge/Download-Latest%20Release-FF6B35?style=for-the-badge&logo=github" alt="Download Release">
   </a>
 </p>
 
-
-2. Open Free Download manager
-3. Click hamburger menu button ☰
+2. Open Free Download Manager
+3. Click the hamburger menu button ☰
 <img src="screenshots/1.png" alt="Screenshot 1">
-4. Click on Add-ons
+4. Click **Add-ons**
 <img src="screenshots/2.png" alt="Screenshot 2">
-5. Click on install add-on from file.
+5. Click **Install add-on from file**
 <img src="screenshots/3.png" alt="Screenshot 3">
-6. Select the downloaded add-on(fistgirl.fda) and install it
+6. Select the downloaded `fistgirl.fda`, install it and allow the **Python** permission
 <img src="screenshots/4.png" alt="Screenshot 4">
-8. Fistgirl FDM addon is successfully added. 
+7. The Fistgirl add-on is now installed.
 
-## Usage
+### 2. Download with FDM
+
 1. Go to your favourite game
-2. Right click on `Filehoster: FuckingFast` link and copy it. 
+2. Right-click the `Filehoster: FuckingFast` link and copy it
 <img src="screenshots/5.png" alt="Screenshot 5">
-3. Copy link and paste it on fdm or click on Download with FDM
+3. Paste it into FDM or click **Download with FDM**
 <img src="screenshots/6.png" alt="Screenshot 6">
-4. Wait for the add-on to process the links and select files and start downloading
+4. Wait for the add-on to process the links, select the files and start downloading
 <img src="screenshots/7.png" alt="Screenshot 7">
 
+### 3. Extract and delete automatically after FDM finishes
 
-## Features
+FDM add-ons can't run anything when a download completes, so a small watcher runs next to FDM.
+(Run `tools\setup.bat` once first – see Option A, *One-time setup*.)
 
-- **Automatic Link Extraction**: Parses FitGirl paste URLs and extracts all download links
-- **Decryption Support**: Handles encrypted paste content using external decryption API
-- **Batch Processing**: Processes multiple download links from a single paste
-- **Smart Filtering**: Validates and filters URLs to ensure only valid download links are processed
-- **Game Title Detection**: Automatically extracts game titles from URLs for better organization
-- **Error Handling**: Comprehensive error handling with detailed logging
+1. Double-click **`tools\start_autoextract.bat`**.
+   If FDM saves somewhere other than your `Downloads` folder, edit the `WATCH=` line in that file first.
+2. Leave the window open while FDM downloads. Close it (or press `Ctrl+C`) to stop watching.
 
+What it does:
 
-## Supported URLs
+- Waits until **all** downloads are finished (no `.fdmdownload` files and nothing changing for 2 minutes).
+- Groups the parts per game (`…part01.rar` … `…partNN.rar`) and checks no part is missing.
+- Extracts the games **one by one** into a folder named after the game.
+  `fg-optional-*` / `fg-selective-*` sets go into that game's folder.
+- **Permanently deletes** each game's archives right after it extracts without errors (kept if 7-Zip reports an error).
+- Only touches FitGirl files (names containing `fitgirl-repacks` or starting with `fg-`).
+- Never looks inside folders it already extracted into, so archives that ship inside a game are left alone.
+- Remembers what it did in `.fitgirl_autoextract.json` and logs to `fitgirl_autoextract.log` in the watched folder.
 
-This add-on supports URLs matching the pattern:
+To extract specific files yourself, see *Extract files you already downloaded* above.
+
+### Command-line reference (`tools\fitgirl_autoextract.py`)
+
 ```
-https://paste.fitgirl-repacks.site/?[parameters]#[key]
+python fitgirl_autoextract.py                         watch Downloads, extract when all downloads finish
+python fitgirl_autoextract.py --watch "D:\Games"      watch another folder
+python fitgirl_autoextract.py --once                  extract what is complete, then exit
+python fitgirl_autoextract.py --files <files/folders> extract these now (no paths = file picker)
+python fitgirl_autoextract.py --install-desktop       create the app's Desktop shortcut
+python fitgirl_autoextract.py --install-sendto        add the Send to menu entry
+python fitgirl_autoextract.py --uninstall-sendto      remove the Send to menu entry
+
+Options:
+  --keep-archives   keep the archives instead of deleting them
+  --out <folder>    extract into this folder instead of next to the archives
+  --quiet <sec>     seconds without download activity before extracting (default 120)
+  --all             include non-FitGirl archives
+  --force           re-extract even if the destination already exists
+  --yes             don't ask for confirmation (with --files)
 ```
-Also, only ```fuckingfast.co``` is supported for now. I will add more supports if this addon get good response. 
 
-## Technical Details
+---
 
-### Components
+## Files
 
-- **`parser.js`**: Main parser that handles paste decryption and link extraction
-- **`msparser.js`**: Secondary parser for processing individual download links
-- **`manifest.json`**: add-on configuration and metadata
-- **`icon.svg`**: add-on icon
+```
+add-on/                      the FDM add-on (packaged as fistgirl.fda)
+  parser.js                  paste link -> list of fuckingfast.co links
+  msparser.js                fuckingfast.co link -> direct download
+  get_ff_link.py             gets the direct download URL from fuckingfast.co
+  manifest.json, icon.svg    add-on metadata
+tools/
+  fitgirl_app.pyw            FitGirl Downloader app (download -> extract -> delete)
+  fitgirl_autoextract.py     extract / delete engine, watcher, Send to, shortcuts
+  setup.bat                  one-time setup
+  start_autoextract.bat      start the watcher for FDM downloads
+  extract_selected.bat       extract chosen files (picker or drag & drop)
+  requirements.txt           Python packages
+package.bat                  rebuilds fistgirl.fda from add-on/
+```
 
+## How downloading works
 
+1. **URL check** – the link must look like `https://paste.fitgirl-repacks.site/?<id>#<key>`.
+2. **Paste fetch** – the paste is requested as JSON.
+3. **Decryption** – the encrypted paste is decrypted through the add-on's decryption API.
+4. **Link extraction** – all `fuckingfast.co` links are collected and validated (max 200).
+5. **Direct link** – `add-on/get_ff_link.py` asks fuckingfast.co for each file's direct download URL.
+6. **Download** – FDM (option B) or the app (option A) downloads each file.
 
-### Link Processing
+Note: the paste link, including its key, is sent to the decryption API
+(`privatebin-decrypt-api-kappa.vercel.app`) to read the list of files.
 
-1. **URL Validation**: Checks if the URL matches FitGirl paste format
-2. **Parameter Extraction**: Extracts paste ID and decryption key from URL
-3. **Content Decryption**: Uses external API to decrypt paste content
-4. **Link Extraction**: Finds all `fuckingfast.co` download links
-5. **Validation & Filtering**: Validates URLs and creates download entries
-6. **Playlist Creation**: Organizes links into a downloadable playlist
+## Where things are stored
 
-## Configuration
-
-The add-on includes several configurable parameters:
-
-- **Query Interval**: Minimum 300ms between downloads (configured in `minIntevalBetweenQueryInfoDownloads`)
-- **Response Size Limit**: 1MB limit for decrypted content to prevent memory issues
-- **Link Limit**: Maximum 200 links per paste to prevent overwhelming FDM
-- **Priority**: Highest priority (0x7FFFFFFF) for FitGirl URLs
+| What | Where |
+|---|---|
+| App settings, queue and log | `%APPDATA%\FitGirlDL\` |
+| Downloaded and extracted games | the app's **Save to** folder, one sub-folder per game |
+| Unfinished downloads | `<file>.fgpart` next to the final file |
+| Watcher log / state | `fitgirl_autoextract.log` / `.fitgirl_autoextract.json` in the watched folder |
 
 ## Troubleshooting
 
-1. **"Invalid JSON from server"**: The paste URL may be malformed or the paste may be corrupted
-2. **"Failed to decrypt paste"**: The decryption key in the URL may be incorrect or the external API may be unavailable
-3. **"No links found"**: The paste may not contain any download links or they may be in an unexpected format
+| Message | What to do |
+|---|---|
+| **"Invalid JSON from server"** | The paste URL is malformed or the paste no longer exists. Copy the link again. |
+| **"API error" / "Failed to decrypt paste"** | The key after `#` is wrong, or the decryption API is down. Try again later. |
+| **"No links found"** | The paste has no fuckingfast.co links (other file hosts aren't supported). |
+| **"get_ff_link.py failed"** | fuckingfast.co refused the request or the file was removed. The app retries automatically; click **Start** again later. |
+| **"missing part(s)"** | Download the missing parts first (every part from part 1 up is needed). |
+| **"extraction FAILED"** | A part is corrupt or incomplete. The archives are kept; delete the bad part and download it again. |
+| **"7-Zip not found"** | Install 7-Zip from https://www.7-zip.org/ or run `tools\setup.bat`. |
+| **App doesn't open** | Run `python tools\fitgirl_app.pyw` from a terminal to see the error, and make sure `setup.bat` finished. |
 
+## Support
 
+If this project helps you, you can support the original author here:
+
+https://ko-fi.com/sagarchaulagain
 
 ## Contributing
 
 Contributions are welcome! Please feel free to submit issues, feature requests, or pull requests.
 
-### Development Setup
-
 1. Clone the repository
-2. Make your changes to the JavaScript files
-3. Test with FDM by copying to the add-ons directory
-4. Submit a pull request with your improvements
+2. Make your changes (`add-on/` for the FDM add-on, `tools/` for the app and extract tools)
+3. Test the add-on with FDM (rebuild with `package.bat`), or run `python tools\fitgirl_app.pyw`
+4. Submit a pull request
 
 ## License
 
@@ -114,5 +274,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Disclaimer
 
-This add-on is for educational purposes and to facilitate legitimate downloads. Please respect copyright laws and only download content you have the right to access. The authors are not responsible for any misuse of this software.
-
+This software is for educational purposes and to facilitate legitimate downloads. Please respect copyright laws and only download content you have the right to access. The authors are not responsible for any misuse of this software.
