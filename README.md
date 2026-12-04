@@ -129,9 +129,11 @@ What happens next:
 | **■ Stop** | Stop everything. Partial downloads (`*.fgpart`) are kept and continue next time |
 | **Remove** / `Delete` key | Remove the selected game or file from the queue (files on disk are not touched) |
 | **Open folder** | Open the selected game's folder |
+| **Clear list** | Remove every game from the list and delete unfinished downloads (the cache). Finished downloads and extracted games stay |
 | **Extract local files…** | Extract archives you already have on disk (see below) |
 | *Extract when downloads finish* | Untick to only download |
 | *Permanently delete archives after a successful extract* | Untick to keep the `.rar` files |
+| *New game clears the old list* | On (default): adding a game removes the other games, deletes their unfinished downloads and starts the new one (you are asked first if unfinished downloads would be lost). Off: games are added to the list |
 
 - The queue is saved: close the app (or restart the PC) and click **Start** again to resume.
 - The PC is kept awake while a queue is running.

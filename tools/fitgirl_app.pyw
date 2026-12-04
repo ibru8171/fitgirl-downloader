@@ -307,6 +307,7 @@ class App:
         self.v_par = tk.IntVar(value=st.get("parallel", 3))
         self.v_extract = tk.BooleanVar(value=st.get("extract", True))
         self.v_delete = tk.BooleanVar(value=st.get("delete", True))
+        self.v_replace = tk.BooleanVar(value=st.get("replace", True))
 
         self._style()
         self._build()
@@ -397,6 +398,8 @@ class App:
         ttk.Checkbutton(opts, text="Extract when downloads finish", variable=self.v_extract).pack(side="left")
         ttk.Checkbutton(opts, text="Permanently delete archives after a successful extract",
                         variable=self.v_delete).pack(side="left", padx=(22, 0))
+        ttk.Checkbutton(opts, text="New game clears the old list", variable=self.v_replace,
+                        command=self.save_settings).pack(side="left", padx=(22, 0))
 
         # --- queue card
         q = self._card(r, row=3, column=0)
@@ -426,7 +429,7 @@ class App:
         sel.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         for text, cmd in (("Select all", lambda: self.set_all(True)), ("Select none", lambda: self.set_all(False)),
                           ("Skip optional files", self.main_only), ("Remove", self.remove_selected),
-                          ("Open folder", self.open_folder)):
+                          ("Open folder", self.open_folder), ("Clear list", self.clear_list)):
             ttk.Button(sel, text=text, command=cmd).pack(side="left", padx=(0, 6))
         self.sel_lbl = ttk.Label(sel, text="", style="Muted.TLabel")
         self.sel_lbl.pack(side="right")
@@ -481,7 +484,8 @@ class App:
         except (tk.TclError, ValueError):
             par = 3
         data = {"dest": self.v_dest.get(), "parallel": par,
-                "extract": self.v_extract.get(), "delete": self.v_delete.get()}
+                "extract": self.v_extract.get(), "delete": self.v_delete.get(),
+                "replace": self.v_replace.get()}
         with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
 
@@ -738,7 +742,78 @@ class App:
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _added(self, links, dest, title=None, start=False, from_box=True):
+    def _when_idle(self, fn):
+        """Run fn once the queue has fully stopped."""
+        if self.running:
+            self.root.after(300, lambda: self._when_idle(fn))
+        else:
+            fn()
+
+    def discard_games(self, games):
+        """Remove games from the list and delete their unfinished-download cache (*.fgpart).
+        Finished archives and extracted games on disk are never touched."""
+        for g in games:
+            if g in self.games:
+                self.games.remove(g)
+            if g.iid and self.tree.exists(g.iid):
+                self.tree.delete(g.iid)
+            n = freed = 0
+            for it in g.items:
+                tmp = it.path + TMP_EXT
+                if os.path.isfile(tmp):
+                    try:
+                        freed += os.path.getsize(tmp)
+                        os.remove(tmp)
+                        n += 1
+                    except OSError as e:
+                        self.log(f"  could not delete {os.path.basename(tmp)}: {e}")
+            try:
+                os.rmdir(g.folder)          # only if it is now empty
+            except OSError:
+                pass
+            self.log(f"Removed '{g.title}' from the list"
+                     + (f"; deleted {n} unfinished download(s), freed {human(freed)}." if n else "."))
+        self.refresh_rows()
+        self.save_queue()
+
+    def unfinished_summary(self, games):
+        lines = []
+        for g in games:
+            part = sum(os.path.getsize(it.path + TMP_EXT) for it in g.items
+                       if os.path.isfile(it.path + TMP_EXT))
+            if part:
+                lines.append(f"  • {g.title}  ({human(part)} downloaded, in {g.folder})")
+        return lines
+
+    def clear_list(self):
+        if not self.games:
+            self.clear_log()
+            return
+        lines = self.unfinished_summary(self.games)
+        msg = "Remove every game from the list and clear the cache?"
+        if lines:
+            msg += "\n\nUnfinished downloads will be deleted:\n" + "\n".join(lines)
+        msg += "\n\nFinished downloads and extracted games stay on disk."
+        if not messagebox.askyesno(APP, msg):
+            return
+
+        def go():
+            self.discard_games(list(self.games))
+            self.clear_log()
+        if self.running:
+            self.stop()
+        self._when_idle(go)
+
+    def clear_log(self):
+        self.logw.configure(state="normal")
+        self.logw.delete("1.0", "end")
+        self.logw.configure(state="disabled")
+        try:
+            open(LOG_FILE, "w", encoding="utf-8").close()
+        except OSError:
+            pass
+
+    def _added(self, links, dest, title=None, start=False, from_box=True, _replaced=False):
         self.b_add.configure(state="normal", text="Add to queue")
         if links is None:
             messagebox.showerror(APP, "Could not read that link. See the log at the bottom for details.")
@@ -749,6 +824,23 @@ class App:
             return
         title = title or extract_game_title(links[0][1])
         folder = os.path.join(dest, folder_name(title))
+        others = [x for x in self.games if os.path.normcase(x.folder) != os.path.normcase(folder)]
+        if self.v_replace.get() and others and not _replaced:
+            lines = self.unfinished_summary(others)
+            if lines and not messagebox.askyesno(
+                    APP, f"Start '{title}' and clear the old list?\n\nThese unfinished downloads will be "
+                         "deleted:\n" + "\n".join(lines) + "\n\nYes = clear them and start the new game\n"
+                         "No = keep them and add the new game to the list"):
+                _replaced = True                     # keep the old games, just add this one
+            else:
+                def go():
+                    self.discard_games(others)
+                    self._added(links, dest, title, True, from_box, _replaced=True)
+                if self.running:
+                    self.log("Stopping the current queue to start the new game…")
+                    self.stop()
+                self._when_idle(go)
+                return
         g = next((x for x in self.games if os.path.normcase(x.folder) == os.path.normcase(folder)), None)
         if g is None:
             g = Game(title, folder)
